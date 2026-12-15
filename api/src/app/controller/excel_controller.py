@@ -3,7 +3,8 @@ from fastapi import APIRouter,Depends,UploadFile,File,HTTPException
 from fastapi.responses import StreamingResponse
 from openpyxl import Workbook,load_workbook
 from openpyxl.worksheet.datavalidation import DataValidation
-from sqlalchemy import select
+from sqlalchemy import select,text
+from pydantic import ValidationError
 from app.core.database import get_db
 from app.core.dependencies import require_active_session
 from app.core.permissions import check
@@ -47,6 +48,7 @@ def download(c:str,mode:str,db=Depends(get_db),actor=Depends(require_active_sess
 def process(c,file,db,actor,apply):
     if c not in FIELDS: raise HTTPException(404)
     check(db,actor,c,"incluir")
+    if apply: db.execute(text("SELECT pg_advisory_xact_lock(36004)"))
     raw=file.file.read(5*1024*1024+1)
     if len(raw)>5*1024*1024: raise HTTPException(413,"Arquivo muito grande")
     try:
@@ -62,31 +64,47 @@ def process(c,file,db,actor,apply):
     for n,line in enumerate(it,2):
         if n>5001: raise HTTPException(422,"Limite de 5000 linhas")
         if not any(v is not None for v in line): continue
+        column="linha"
         try:
-            if any(isinstance(v,str) and v.startswith("=") for v in line): raise ValueError("Fórmulas não permitidas")
+            for k,v in zip(FIELDS[c],line):
+                if isinstance(v,str) and v.startswith("="):
+                    column=k;raise ValueError("Fórmulas não permitidas")
             d={k:(str(v).strip() if v is not None and k!="preco" else v) for k,v in zip(FIELDS[c],line)}
             if c=="unidades":
-                obj=UnidadeInput(**d);key=obj.sigla.strip().upper()
+                obj=UnidadeInput(**d);key=obj.sigla.strip().upper();column="sigla"
                 if not obj.descricao.strip() or not key or any(x.isspace() for x in key) or "/" in key: raise ValueError("Sigla ou descrição inválida")
                 if any(u.sigla==key for u in UnidadeData.list(db)): raise ValueError("Sigla duplicada")
             else:
                 parent=None
-                if c in ("tipos","servicos"): parent=lookup("grupos",d.pop("grupo"))
-                if c=="servicos": parent=lookup("tipos",d.pop("tipo"),parent)
-                obj=CadastroInput(**d,pai_id=parent);key=(obj.nome.strip().casefold(),parent)
+                if c in ("tipos","servicos"):
+                    column="grupo";parent=lookup("grupos",d.pop("grupo"))
+                if c=="servicos":
+                    column="tipo";parent=lookup("tipos",d.pop("tipo"),parent)
+                column="nome";obj=CadastroInput(**d,pai_id=parent);key=(obj.nome.strip().casefold(),parent)
                 if not obj.nome.strip(): raise ValueError("Nome obrigatório")
-                if c in ("servicos","produtos") and (obj.preco is None or not obj.unidade or obj.unidade.upper() not in {u.sigla for u in UnidadeData.list(db)}): raise ValueError("Preço ou unidade inválida")
+                if c in ("servicos","produtos"):
+                    column="preco"
+                    if obj.preco is None: raise ValueError("Preço obrigatório")
+                    column="unidade"
+                    if not obj.unidade or obj.unidade.upper() not in {u.sigla for u in UnidadeData.list(db)}: raise ValueError("Unidade inválida")
+                    column="nome"
                 if any((r.nome.strip().casefold(),r.pai_id)==key for r in rows(db,c)): raise ValueError("Registro duplicado")
             if key in seen: raise ValueError("Duplicidade no arquivo")
             seen.add(key);valid.append((n,obj))
-        except Exception as e: errors.append({"linha":n,"erro":str(e)})
+        except ValidationError as e:
+            for err in e.errors(): errors.append({"linha":n,"coluna":str(err["loc"][0]),"erro":err["msg"]})
+        except ValueError as e: errors.append({"linha":n,"coluna":column,"erro":str(e)})
     if apply and not errors:
         for n,obj in valid:
             try:
-                if c=="unidades": UnidadeService.save(db,actor,obj)
-                else: CadastroService.save(db,actor,c,obj)
+                if c=="unidades": UnidadeService.save(db,actor,obj,commit=False)
+                else: CadastroService.save(db,actor,c,obj,commit=False)
             except Exception as e:
-                db.rollback();errors.append({"linha":n,"erro":getattr(e,"detail",str(e))});break
+                db.rollback();errors.append({"linha":n,"coluna":"linha","erro":getattr(e,"detail","Falha na gravação; lote revertido")});break
+        if not errors:
+            try: db.commit()
+            except Exception:
+                db.rollback();errors.append({"linha":0,"coluna":"lote","erro":"Falha na confirmação; lote revertido"})
     return {"validos":len(valid),"erros":errors,"importados":(len(valid) if not errors else 0) if apply else 0}
 @router.post("/{c}/validar")
 def validate(c:str,file:UploadFile=File(...),db=Depends(get_db),actor=Depends(require_active_session)): return process(c,file,db,actor,False)

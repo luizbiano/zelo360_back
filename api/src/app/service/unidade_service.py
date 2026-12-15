@@ -11,7 +11,7 @@ class UnidadeService:
     def authorize(actor):
         if actor.perfil_id not in {"ADMIN","GESTOR"}: raise HTTPException(403,"Acesso restrito")
     @staticmethod
-    def save(db,actor,dados,sigla=None):
+    def save(db,actor,dados,sigla=None,*,commit=True):
         check(db,actor,'unidades','incluir' if sigla is None else 'editar')
         code=dados.sigla.strip().upper()
         desc=dados.descricao.strip()
@@ -26,7 +26,9 @@ class UnidadeService:
         elif not row or row.fl_delete!="0": raise HTTPException(404,"Unidade não encontrada")
         row.descricao=desc;row.usr_modificacao=actor.email
         db.add(row)
-        try: db.commit()
+        try:
+            if commit: db.commit()
+            else: db.flush()
         except IntegrityError:
             db.rollback();raise HTTPException(409,"Sigla já cadastrada")
         db.refresh(row);return row

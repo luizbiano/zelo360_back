@@ -13,7 +13,7 @@ def authorize(actor,categoria,write=False):
     if actor.perfil_id not in allowed: raise HTTPException(403,"Acesso restrito")
 class CadastroService:
     @staticmethod
-    def save(db,actor,categoria,dados,id=None):
+    def save(db,actor,categoria,dados,id=None,*,commit=True):
         check(db,actor,categoria,'incluir' if id is None else 'editar')
         values=dados.model_dump()
         values["nome"]=values["nome"].strip()
@@ -30,7 +30,9 @@ class CadastroService:
         if row is None: raise HTTPException(404,"Registro não encontrado")
         for key,value in values.items(): setattr(row,key,value)
         row.usr_modificacao=actor.email
-        db.add(row);db.commit();db.refresh(row)
+        db.add(row)
+        if commit: db.commit();db.refresh(row)
+        else: db.flush()
         return row
     @staticmethod
     def delete(db,actor,categoria,id):
