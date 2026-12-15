@@ -1,0 +1,16 @@
+import os
+from fastapi import FastAPI, Depends
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+from app.core.database import get_db
+from app.core.dependencies import require_active_session
+from app.controller.auth_controller import router
+app=FastAPI(title="Zelo360")
+app.add_middleware(CORSMiddleware,allow_origins=os.getenv("CORS_ORIGINS","http://localhost:5173").split(","),allow_methods=["GET","POST","PUT","DELETE"],allow_headers=["Authorization","Content-Type"])
+app.include_router(router)
+@app.get("/health")
+def health(db=Depends(get_db)):
+    db.execute(text("SELECT 1"))
+    return {"status":"ok"}
+@app.get("/dashboard")
+def dashboard(u=Depends(require_active_session)): return {"mensagem":"Fundação Zelo360","perfil":u.perfil_id}
