@@ -3,6 +3,7 @@ from sqlalchemy import select,func
 from sqlalchemy.exc import IntegrityError
 from datetime import datetime,timezone
 from app.data.unidade_data import UnidadeData
+from app.core.permissions import check
 from app.model.unidade_model import Unidade
 from app.model.cadastro_model import Cadastro
 class UnidadeService:
@@ -11,7 +12,7 @@ class UnidadeService:
         if actor.perfil_id not in {"ADMIN","GESTOR"}: raise HTTPException(403,"Acesso restrito")
     @staticmethod
     def save(db,actor,dados,sigla=None):
-        UnidadeService.authorize(actor)
+        check(db,actor,'unidades','incluir' if sigla is None else 'editar')
         code=dados.sigla.strip().upper()
         desc=dados.descricao.strip()
         if not code or not desc or any(c.isspace() for c in code) or "/" in code: raise HTTPException(422,"Sigla ou descrição inválida")
@@ -31,7 +32,7 @@ class UnidadeService:
         db.refresh(row);return row
     @staticmethod
     def delete(db,actor,sigla):
-        UnidadeService.authorize(actor)
+        check(db,actor,'unidades','excluir')
         row=UnidadeData.get(db,sigla)
         if not row or row.fl_delete!="0": raise HTTPException(404,"Unidade não encontrada")
         if db.scalar(select(Cadastro.id).where(Cadastro.categoria.in_(["produtos","servicos"]),Cadastro.fl_delete=="0",func.upper(func.trim(Cadastro.unidade))==sigla).limit(1)): raise HTTPException(409,"Unidade vinculada a produtos ou serviços")

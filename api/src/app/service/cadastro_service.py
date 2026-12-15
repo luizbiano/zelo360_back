@@ -5,6 +5,7 @@ from app.data.cadastro_data import CadastroData
 from app.model.cadastro_model import Cadastro
 CATEGORIES={"clientes","fornecedores","grupos","tipos","servicos","produtos"}
 from app.data.unidade_data import UnidadeData
+from app.core.permissions import check
 PARENTS={"tipos":"grupos","servicos":"tipos"}
 def authorize(actor,categoria,write=False):
     if categoria not in CATEGORIES: raise HTTPException(404,"Cadastro inexistente")
@@ -13,7 +14,7 @@ def authorize(actor,categoria,write=False):
 class CadastroService:
     @staticmethod
     def save(db,actor,categoria,dados,id=None):
-        authorize(actor,categoria,True)
+        check(db,actor,categoria,'incluir' if id is None else 'editar')
         values=dados.model_dump()
         values["nome"]=values["nome"].strip()
         if not values["nome"]: raise HTTPException(422,"Nome obrigatório")
@@ -33,7 +34,7 @@ class CadastroService:
         return row
     @staticmethod
     def delete(db,actor,categoria,id):
-        authorize(actor,categoria,True)
+        check(db,actor,categoria,'excluir')
         row=CadastroData.get(db,categoria,id)
         if not row: raise HTTPException(404,"Registro não encontrado")
         if db.scalar(select(Cadastro.id).where(Cadastro.pai_id==id,Cadastro.fl_delete=="0").limit(1)): raise HTTPException(409,"Existem registros vinculados")

@@ -23,3 +23,6 @@ app.include_router(unidade_router)
 
 from app.controller.admin_controller import router as admin_router
 app.include_router(admin_router)
+
+from app.controller.permissao_controller import router as permissao_router
+app.include_router(permissao_router)
