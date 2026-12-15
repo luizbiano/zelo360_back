@@ -20,3 +20,6 @@ app.include_router(cadastro_router)
 
 from app.controller.unidade_controller import router as unidade_router
 app.include_router(unidade_router)
+
+from app.controller.admin_controller import router as admin_router
+app.include_router(admin_router)
