@@ -2,9 +2,12 @@ from fastapi import APIRouter,Depends,Query,HTTPException
 from app.core.database import get_db
 from app.core.dependencies import require_active_session
 from app.data.cadastro_data import CadastroData
-from app.service.cadastro_service import CadastroService,authorize
+from app.service.cadastro_service import CadastroService,authorize,UNIDADES
 from app.schema.cadastro_schema import CadastroInput,CadastroResponse
 router=APIRouter(prefix="/cadastros",tags=["Cadastros"])
+@router.get("/unidades")
+def unidades(actor=Depends(require_active_session)):
+    return sorted(UNIDADES)
 @router.get("/{categoria}/page")
 def page(categoria:str,search:str="",offset:int=Query(0,ge=0),limit:int=Query(50,ge=1,le=100),db=Depends(get_db),actor=Depends(require_active_session)):
     authorize(actor,categoria)
