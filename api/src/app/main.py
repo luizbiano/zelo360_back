@@ -14,3 +14,6 @@ def health(db=Depends(get_db)):
     return {"status":"ok"}
 @app.get("/dashboard")
 def dashboard(u=Depends(require_active_session)): return {"mensagem":"Fundação Zelo360","perfil":u.perfil_id}
+
+from app.controller.cadastro_controller import router as cadastro_router
+app.include_router(cadastro_router)
