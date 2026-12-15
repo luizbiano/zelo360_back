@@ -4,7 +4,7 @@ from datetime import datetime,timezone
 from app.data.cadastro_data import CadastroData
 from app.model.cadastro_model import Cadastro
 CATEGORIES={"clientes","fornecedores","grupos","tipos","servicos","produtos"}
-UNIDADES=set(["UN","M","M²","M³","CM","MM","KG","G","L","ML","H","DIA","SV","VB","CX","PCT","SC","LT","GL","RL","KIT","PAR","BR","BD"])
+from app.data.unidade_data import UnidadeData
 PARENTS={"tipos":"grupos","servicos":"tipos"}
 def authorize(actor,categoria,write=False):
     if categoria not in CATEGORIES: raise HTTPException(404,"Cadastro inexistente")
@@ -23,7 +23,8 @@ class CadastroService:
         if categoria in {"servicos","produtos"} and (not dados.unidade or dados.preco is None): raise HTTPException(422,"Unidade e preço obrigatórios")
         if categoria in {"servicos","produtos"}:
             values["unidade"]=dados.unidade.strip().upper()
-            if values["unidade"] not in UNIDADES: raise HTTPException(422,"Unidade de medida inválida")
+            unit=UnidadeData.get(db,values["unidade"])
+            if not unit or unit.fl_delete!="0": raise HTTPException(422,"Unidade de medida inválida")
         row=CadastroData.get(db,categoria,id) if id is not None else Cadastro(categoria=categoria,usr_inclusao=actor.email)
         if row is None: raise HTTPException(404,"Registro não encontrado")
         for key,value in values.items(): setattr(row,key,value)

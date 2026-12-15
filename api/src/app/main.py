@@ -17,3 +17,6 @@ def dashboard(u=Depends(require_active_session)): return {"mensagem":"Fundação
 
 from app.controller.cadastro_controller import router as cadastro_router
 app.include_router(cadastro_router)
+
+from app.controller.unidade_controller import router as unidade_router
+app.include_router(unidade_router)
