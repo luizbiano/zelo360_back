@@ -26,3 +26,6 @@ app.include_router(admin_router)
 
 from app.controller.permissao_controller import router as permissao_router
 app.include_router(permissao_router)
+
+from app.controller.excel_controller import router as excel_router
+app.include_router(excel_router)
