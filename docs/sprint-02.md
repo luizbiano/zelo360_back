@@ -1,0 +1,4 @@
+# Sprint 02 — Ordens de serviço
+Decisões aprovadas: sequência anual; múltiplos endereços por cliente; responsável principal e múltiplos executores; OS com ou sem orçamento; versões preservadas; aprovação registrada por atendente ou gestor; serviços e materiais discriminados; preços e descontos por item e total mediante permissão; execução individual; cancelamento antes do encerramento com justificativa e permissão; reabertura autorizada pelo gestor com justificativa; prazo previsto e aging por etapa.
+## Incremento 01A
+Modelos, migração e contador transacional. Endereço de execução preservado na OS. Histórico de transições separado da auditoria cadastral. Endereço cadastral existente copiado como Principal. Responsável pode ser definido após abertura. APIs, permissões, telas, regras de transição e testes de integração ainda pendentes. Não executar downgrade em banco com dados de OS.
