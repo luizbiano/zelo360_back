@@ -29,3 +29,6 @@ app.include_router(permissao_router)
 
 from app.controller.excel_controller import router as excel_router
 app.include_router(excel_router)
+
+from app.controller.os_controller import router as os_router
+app.include_router(os_router)
