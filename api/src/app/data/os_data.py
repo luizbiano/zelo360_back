@@ -33,3 +33,20 @@ class OSData:
     @staticmethod
     def historico(db,id):
         return db.scalars(select(OSHistorico).where(OSHistorico.os_id==id).order_by(OSHistorico.id)).all()
+
+    @staticmethod
+    def painel(db,search="",status="",prioridade="",responsavel_id=None,atrasadas=False):
+        from datetime import datetime,timezone
+        q=select(OrdemServico).join(Cadastro,Cadastro.id==OrdemServico.cliente_id).where(OrdemServico.fl_delete=="0")
+        if search: q=q.where(or_(OrdemServico.numero.ilike(f"%{search}%"),OrdemServico.descricao.ilike(f"%{search}%"),Cadastro.nome.ilike(f"%{search}%")))
+        if status: q=q.where(OrdemServico.status==status)
+        if prioridade: q=q.where(OrdemServico.prioridade==prioridade)
+        if responsavel_id is not None: q=q.where(OrdemServico.responsavel_id==responsavel_id)
+        if atrasadas: q=q.where(OrdemServico.prazo_previsto<datetime.now(timezone.utc),OrdemServico.status.not_in(["CONCLUIDA","ENCERRADA","CANCELADA"]))
+        total=db.scalar(select(func.count()).select_from(q.subquery()))
+        rows=db.scalars(q.order_by(OrdemServico.id.desc()).limit(500)).all()
+        ids=[r.id for r in rows]
+        events=db.scalars(select(OSHistorico).where(OSHistorico.os_id.in_(ids)).order_by(OSHistorico.ocorrido_em,OSHistorico.id)).all() if ids else []
+        grouped={}
+        for e in events: grouped.setdefault(e.os_id,[]).append(e)
+        return rows,total,grouped

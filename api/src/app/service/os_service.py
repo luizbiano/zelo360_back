@@ -79,3 +79,29 @@ class OSService:
         db.add(OSHistorico(os_id=id,status_anterior=row.status,status_novo=dados.status,usuario_id=actor.id,ocorrido_em=datetime.now(timezone.utc),observacao=dados.observacao))
         row.status=dados.status;audit(row,actor);db.commit();db.refresh(row)
         return view(db,row,True)
+
+def aging(row,events,now):
+    terminal={"ENCERRADA","CANCELADA"}
+    start=row.dt_inclusao
+    durations={}
+    current="ABERTA"
+    for event in events:
+        end=max(start,event.ocorrido_em)
+        durations[current]=durations.get(current,0)+int((end-start).total_seconds())
+        current=event.status_novo
+        start=end
+    end=start if row.status in terminal else max(start,now)
+    elapsed=int((end-start).total_seconds())
+    durations[current]=durations.get(current,0)+elapsed
+    return {"segundos_etapa":elapsed,"segundos_total":sum(durations.values()),"etapas":durations,
+            "atrasada":bool(row.prazo_previsto and row.prazo_previsto<now and row.status not in terminal|{"CONCLUIDA"})}
+
+def painel(db,search,status,prioridade,responsavel_id,atrasadas):
+    rows,total,events=OSData.painel(db,search,status,prioridade,responsavel_id,atrasadas)
+    now=datetime.now(timezone.utc)
+    result=[]
+    for row in rows:
+        item=view(db,row)
+        item.update(aging(row,events.get(row.id,[]),now))
+        result.append(item)
+    return {"data":result,"total":total,"limit":500}

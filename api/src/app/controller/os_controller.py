@@ -3,7 +3,7 @@ from app.core.database import get_db
 from app.core.dependencies import require_active_session
 from app.core.permissions import check
 from app.data.os_data import OSData
-from app.service.os_service import OSService, required, view, endereco_view
+from app.service.os_service import OSService, required, view, endereco_view, painel, aging
 from app.schema.os_schema import OSInput, EnderecoInput, TransicaoInput
 
 router=APIRouter(tags=["Ordens de serviço"])
@@ -27,10 +27,18 @@ def listar(search:str="",status:str="",offset:int=Query(0,ge=0),limit:int=Query(
     check(db,actor,"ordens_servico","consultar")
     rows,total=OSData.page(db,search,status,offset,limit)
     return {"data":[view(db,r) for r in rows],"total":total}
+@router.get("/ordens-servico/painel")
+def painel_os(search:str="",status:str="",prioridade:str="",responsavel_id:int|None=None,atrasadas:bool=False,db=Depends(get_db),actor=Depends(require_active_session)):
+    check(db,actor,"ordens_servico","consultar")
+    return painel(db,search,status,prioridade,responsavel_id,atrasadas)
 @router.get("/ordens-servico/{id}")
 def consultar(id:int,db=Depends(get_db),actor=Depends(require_active_session)):
     check(db,actor,"ordens_servico","consultar")
-    return view(db,required(OSData.get(db,id)),True)
+    row=required(OSData.get(db,id))
+    result=view(db,row,True)
+    from datetime import datetime,timezone
+    result.update(aging(row,OSData.historico(db,id),datetime.now(timezone.utc)))
+    return result
 @router.post("/ordens-servico",status_code=201)
 def criar(dados:OSInput,db=Depends(get_db),actor=Depends(require_active_session)):
     return OSService.save(db,actor,dados)
