@@ -32,3 +32,6 @@ app.include_router(excel_router)
 
 from app.controller.os_controller import router as os_router
 app.include_router(os_router)
+
+from app.controller.orcamento_controller import router as orcamento_router
+app.include_router(orcamento_router)
