@@ -47,5 +47,11 @@ class OrcamentoService:
         total=money(subtotal*(100-dados.desconto_global)/100)
         if subtotal>=Decimal("10000000000000000"): raise HTTPException(422,"Valor excede limite do orçamento")
         budget=Orcamento(os_id=os_id,versao=versions[0].versao+1 if versions else 1,status="RASCUNHO",itens=items,desconto_global=dados.desconto_global,subtotal=subtotal,total=total)
+        from datetime import datetime,timezone
+        from app.service.orcamento_comercial import change_budget
+        now=datetime.now(timezone.utc)
+        for previous in versions:
+            if previous.status=="RASCUNHO":
+                change_budget(db,previous,actor,"SUBSTITUIDO","Substituído pela versão "+str(budget.versao),now)
         audit(budget,actor);db.add(budget);db.commit();db.refresh(budget)
         return view(budget)

@@ -91,11 +91,25 @@ class OSService:
         return view(db,row,True)
     @staticmethod
     def transition(db,actor,id,dados):
-        check(db,actor,"ordens_servico","excluir" if dados.status=="CANCELADA" else "editar")
+        from app.data.orcamento_data import OrcamentoData
+        from app.service.orcamento_comercial import change_budget
+        from app.service.os_liberacao import validate_release
+        check(db,actor,"ordens_servico","consultar")
+        if dados.status in ("APROVADA","EM_EXECUCAO"):
+            check(db,actor,"os_liberacao" if dados.status=="APROVADA" else "os_execucao","editar")
+        else:
+            check(db,actor,"ordens_servico","excluir" if dados.status=="CANCELADA" else "editar")
         row=required(OSData.get(db,id,True))
-        if dados.status=="CANCELADA":
-            if row.status not in ("ABERTA","EM_AVALIACAO"): raise HTTPException(409,"Cancelamento nesta etapa ainda não disponível")
-            clean(dados.observacao or "")
+        versions=OrcamentoData.versions(db,id)
+        if dados.status in ("APROVADA","EM_EXECUCAO"):
+            validate_release(row.status,row.exige_orcamento,[v.status for v in versions],dados.status)
+            if dados.status=="APROVADA": clean(dados.observacao or "")
+        elif dados.status=="CANCELADA":
+            if row.status not in ("ABERTA","EM_AVALIACAO","AGUARDANDO_APROVACAO"): raise HTTPException(409,"Cancelamento nesta etapa ainda não disponível")
+            reason=clean(dados.observacao or "")
+            for v in versions:
+                if v.status in ("RASCUNHO","ENVIADO"):
+                    change_budget(db,v,actor,"CANCELADO",reason,datetime.now(timezone.utc))
         elif row.status!="ABERTA": raise HTTPException(409,"Transição inválida")
         db.add(OSHistorico(os_id=id,status_anterior=row.status,status_novo=dados.status,usuario_id=actor.id,ocorrido_em=datetime.now(timezone.utc),observacao=dados.observacao))
         row.status=dados.status;audit(row,actor);db.commit();db.refresh(row)

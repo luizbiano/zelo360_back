@@ -1,6 +1,6 @@
 from sqlalchemy import text
 from fastapi import HTTPException
-MODULES=["clientes","fornecedores","grupos","tipos","servicos","produtos","unidades","ordens_servico","orcamentos","orcamento_precos","orcamento_descontos","orcamento_envio","orcamento_decisao"]
+MODULES=["clientes","fornecedores","grupos","tipos","servicos","produtos","unidades","ordens_servico","orcamentos","orcamento_precos","orcamento_descontos","orcamento_envio","orcamento_decisao","os_liberacao","os_execucao"]
 OPS=["consultar","incluir","editar","excluir"]
 def matrix(db,perfil):
     if perfil=="ADMIN": return {m:OPS[:] for m in MODULES}

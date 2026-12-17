@@ -17,5 +17,5 @@ class OSInput(BaseModel):
     prazo_previsto: AwareDatetime | None = None
 
 class TransicaoInput(BaseModel):
-    status: Literal["EM_AVALIACAO","CANCELADA"]
+    status: Literal["EM_AVALIACAO","CANCELADA","APROVADA","EM_EXECUCAO"]
     observacao: str | None = Field(default=None,max_length=4000)
