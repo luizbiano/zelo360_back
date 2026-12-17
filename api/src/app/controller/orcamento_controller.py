@@ -16,3 +16,12 @@ def listar(os_id:int,db=Depends(get_db),actor=Depends(require_active_session)):
 @router.post("/ordens-servico/{os_id}/orcamentos",status_code=201)
 def criar(os_id:int,dados:OrcamentoInput,db=Depends(get_db),actor=Depends(require_active_session)):
     return OrcamentoService.create(db,actor,os_id,dados)
+
+from app.schema.orcamento_schema import DecisaoInput
+from app.service.orcamento_comercial import OrcamentoComercial
+@router.post("/ordens-servico/{os_id}/orcamentos/{budget_id}/transicao")
+def transicao(os_id:int,budget_id:int,dados:DecisaoInput,db=Depends(get_db),actor=Depends(require_active_session)):
+    return OrcamentoComercial.transition(db,actor,os_id,budget_id,dados)
+@router.get("/ordens-servico/{os_id}/orcamentos/{budget_id}/historico")
+def historico(os_id:int,budget_id:int,db=Depends(get_db),actor=Depends(require_active_session)):
+    return OrcamentoComercial.history(db,actor,os_id,budget_id)
