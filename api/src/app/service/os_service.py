@@ -1,10 +1,11 @@
 from datetime import datetime, timezone
+from sqlalchemy import select
 from zoneinfo import ZoneInfo
 from fastapi import HTTPException
 from app.core.permissions import check
 from app.data.os_data import OSData
 from app.data.os_sequence import next_number
-from app.model.os_model import OrdemServico, ClienteEndereco, OSExecutor, OSHistorico
+from app.model.os_model import OrdemServico, ClienteEndereco, OSExecutor, OSHistorico, OSAlteracao
 from app.model.cadastro_model import Cadastro
 from app.model.usuario_model import Usuario
 
@@ -31,7 +32,22 @@ def view(db,row,detail=False):
     if detail:
         result["executores"]=[e.usuario_id for e in OSData.executores(db,row.id) if e.fl_delete=="0"]
         result["historico"]=[{k:getattr(e,k) for k in ("id","status_anterior","status_novo","usuario_id","ocorrido_em","observacao")} for e in OSData.historico(db,row.id)]
+        result["alteracoes"]=[{k:getattr(a,k) for k in ("id","campo","anterior","novo","usuario_nome","ocorrido_em")} for a in db.scalars(select(OSAlteracao).where(OSAlteracao.os_id==row.id).order_by(OSAlteracao.id.desc())).all()]
     return result
+
+def snapshot(db,row):
+    def name(model,id):
+        obj=db.get(model,id) if id else None
+        return obj.nome if obj else None
+    return {"cliente":name(Cadastro,row.cliente_id),"endereco":row.endereco_execucao,
+            "endereco_id":row.endereco_id,"cliente_id":row.cliente_id,
+            "responsavel":name(Usuario,row.responsavel_id),"responsavel_id":row.responsavel_id,
+            "executores":[{"id":e.usuario_id,"nome":name(Usuario,e.usuario_id)} for e in sorted(OSData.executores(db,row.id),key=lambda e:e.usuario_id) if e.fl_delete=="0"],
+            "descricao":row.descricao,"prioridade":row.prioridade,"exige_orcamento":row.exige_orcamento,
+            "prazo_previsto":row.prazo_previsto.astimezone(timezone.utc).isoformat() if row.prazo_previsto else None}
+
+def changes(before,after):
+    return [(k,before[k],v) for k,v in after.items() if before[k]!=v]
 
 class OSService:
     @staticmethod
@@ -53,6 +69,7 @@ class OSService:
         now=datetime.now(timezone.utc)
         row=required(OSData.get(db,id,True)) if id else OrdemServico(numero=next_number(db,now.astimezone(ZoneInfo("America/Sao_Paulo")).year),status="ABERTA")
         if row.status not in ("ABERTA","EM_AVALIACAO"): raise HTTPException(409,"OS não editável nesta etapa")
+        before=snapshot(db,row) if id else None
         for k,v in dados.model_dump(exclude={"executores"}).items(): setattr(row,k,v)
         row.descricao=clean(row.descricao)
         row.endereco_execucao=endereco.endereco
@@ -65,6 +82,10 @@ class OSService:
             e.dt_delete=None if active else now
             e.usr_delete=None if active else actor.email
             audit(e,actor);db.add(e)
+        db.flush()
+        if before is not None:
+            for campo,anterior,novo in changes(before,snapshot(db,row)):
+                db.add(OSAlteracao(os_id=row.id,usuario_id=actor.id,usuario_nome=actor.nome,ocorrido_em=now,campo=campo,anterior={"valor":anterior},novo={"valor":novo}))
         if id is None: db.add(OSHistorico(os_id=row.id,status_novo="ABERTA",usuario_id=actor.id,ocorrido_em=now))
         db.commit();db.refresh(row)
         return view(db,row,True)

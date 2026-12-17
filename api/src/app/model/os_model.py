@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import String, ForeignKey, ForeignKeyConstraint, UniqueConstraint, CheckConstraint, DateTime, Text
+from sqlalchemy import String, ForeignKey, ForeignKeyConstraint, UniqueConstraint, CheckConstraint, DateTime, Text, JSON
 from sqlalchemy.orm import Mapped, mapped_column
 from app.core.database import Base
 from app.model.base_model import AuditModel
@@ -50,3 +50,14 @@ class OSHistorico(Base):
     usuario_id: Mapped[int] = mapped_column(ForeignKey("usuario.id"))
     ocorrido_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     observacao: Mapped[str | None] = mapped_column(Text)
+
+class OSAlteracao(Base):
+    __tablename__="os_alteracao"
+    id: Mapped[int]=mapped_column(primary_key=True)
+    os_id: Mapped[int]=mapped_column(ForeignKey("ordem_servico.id"),index=True)
+    usuario_id: Mapped[int]=mapped_column(ForeignKey("usuario.id"))
+    usuario_nome: Mapped[str]=mapped_column(String(200))
+    ocorrido_em: Mapped[datetime]=mapped_column(DateTime(timezone=True))
+    campo: Mapped[str]=mapped_column(String(60))
+    anterior: Mapped[dict]=mapped_column(JSON)
+    novo: Mapped[dict]=mapped_column(JSON)
