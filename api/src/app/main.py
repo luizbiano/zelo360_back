@@ -35,3 +35,6 @@ app.include_router(os_router)
 
 from app.controller.orcamento_controller import router as orcamento_router
 app.include_router(orcamento_router)
+
+from app.controller.estoque_controller import router as estoque_router
+app.include_router(estoque_router)

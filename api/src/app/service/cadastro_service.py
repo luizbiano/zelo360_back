@@ -37,8 +37,13 @@ class CadastroService:
     @staticmethod
     def delete(db,actor,categoria,id):
         check(db,actor,categoria,'excluir')
-        row=CadastroData.get(db,categoria,id)
+        row=db.scalar(CadastroData.query(categoria).where(Cadastro.id==id).with_for_update())
         if not row: raise HTTPException(404,"Registro não encontrado")
         if db.scalar(select(Cadastro.id).where(Cadastro.pai_id==id,Cadastro.fl_delete=="0").limit(1)): raise HTTPException(409,"Existem registros vinculados")
+        if categoria=="produtos":
+            from app.model.estoque_model import ProdutoEstoque
+            if db.scalar(select(ProdutoEstoque.id).where(ProdutoEstoque.produto_id==id,ProdutoEstoque.fl_delete=="0").limit(1)):
+                raise HTTPException(409,"Produto vinculado ao estoque")
         row.fl_delete="1";row.dt_delete=datetime.now(timezone.utc);row.usr_delete=actor.email;row.usr_modificacao=actor.email
         db.commit()
+
